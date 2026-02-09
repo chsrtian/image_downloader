@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ML Picture Downloader</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #0f1930;
+      --panel-2: #0c1428;
+      --border: #203055;
+      --muted: #a9b8e8;
+      --text: #e8eefc;
+      --blue: #2a66ff;
+      --green: #1f7a4c;
+      --red: #7a1f2a;
+      --shadow: rgba(0,0,0,0.30);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      background: radial-gradient(1200px 700px at 20% 0%, #152552 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+
+    .wrap { max-width: 1080px; margin: 28px auto; padding: 0 16px; }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .title h1 { margin: 0; font-size: 22px; letter-spacing: 0.2px; }
+    .title .sub { margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.35; }
+
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px var(--shadow);
+      overflow: hidden;
+    }
+
+    .card .hd {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(0,0,0,0.10);
+    }
+
+    .card .hd .h {
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      font-size: 14px;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: rgba(0,0,0,0.15);
+      white-space: nowrap;
+    }
+
+    .card .bd { padding: 14px 16px; }
+
+    label { display: block; margin-top: 12px; font-weight: 700; font-size: 13px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      margin-top: 6px;
+      border-radius: 10px;
+      border: 1px solid #2b3b66;
+      background: rgba(0,0,0,0.18);
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #4b77ff; box-shadow: 0 0 0 3px rgba(42,102,255,0.15); }
+
+    .row { display: flex; gap: 12px; }
+    .row > div { flex: 1; }
+
+    .hint { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.35; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      align-items: center;
+    }
+
+    button {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #2b3b66;
+      background: var(--blue);
+      color: white;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .status {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.18);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .status.ok { border-color: rgba(31,122,76,0.8); }
+    .status.error { border-color: rgba(122,31,42,0.9); }
+
+    .kvs { display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; }
+    .k { color: var(--muted); }
+
+    code { background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 6px; }
+
+    .footer {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>ML Picture Downloader</h1>
+        <div class="sub">
+          Bulk image downloader for building ML datasets. Creates one folder per query under your output directory.
+          Default provider is DuckDuckGo (no API key). Bing works if you set <code class="mono">BING_API_KEY</code>.
+        </div>
+      </div>
+      <div class="badge" id="queueBadge">Server: <span class="mono">127.0.0.1:5000</span></div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="hd">
+          <div class="h">New download</div>
+          <div class="badge" id="runBadge">Idle</div>
+        </div>
+        <div class="bd">
+          <form method="post" action="/start" id="dlForm">
+            <label>Query</label>
+            <input name="query" placeholder="e.g., Nepenthes alata" />
+
+            <label>Query list (queue, one per line)</label>
+            <textarea name="query_list" id="queryList" rows="6" placeholder="Nepenthes alata\nmonstera deliciosa\nsarracenia"></textarea>
+            <div class="hint">Paste multiple queries here (one per line). The app will download them sequentially (queue mode). The single Query field becomes optional.</div>
+            <div class="actions" style="margin-top: 10px;">
+              <button class="secondary" type="button" id="addQueryBtn">Add Query → List</button>
+              <button class="secondary" type="button" id="clearQueryBtn">Clear Query</button>
+              <div class="hint" id="qlCount" style="margin:0;">0 queued</div>
+            </div>
+
+            <div class="row">
+              <div>
+                <label>Provider</label>
+                <select name="provider" id="providerSel">
+                  <option value="ddg" {% if provider == 'ddg' %}selected{% endif %}>DuckDuckGo (no key)</option>
+                  <option value="bing" {% if provider == 'bing' %}selected{% endif %}>Bing (requires BING_API_KEY)</option>
+                </select>
+              </div>
+              <div>
+                <label>Limit</label>
+                <input name="limit" type="number" min="1" value="{{ limit }}" />
+              </div>
+            </div>
+
+            <label>Output directory (root)</label>
+            <input name="out_dir" id="outDir" value="{{ out_dir }}" />
+            <div class="hint">Example: <code class="mono">C:/laragon/www/ml_picture_downloader/images</code>. A query folder will be created inside it.</div>
+
+            <div class="row">
+              <div>
+                <label>Image type</label>
+                <select name="image_type">
+                  <option value="jpg" {% if image_type == 'jpg' %}selected{% endif %}>jpg</option>
+                  <option value="png" {% if image_type == 'png' %}selected{% endif %}>png</option>
+                  <option value="any" {% if image_type == 'any' %}selected{% endif %}>any</option>
+                </select>
+              </div>
+              <div>
+                <label>SafeSearch (Bing only)</label>
+                <select name="safesearch">
+                  <option value="Off" {% if safesearch == 'Off' %}selected{% endif %}>Off</option>
+                  <option value="Moderate" {% if safesearch == 'Moderate' %}selected{% endif %}>Moderate</option>
+                  <option value="Strict" {% if safesearch == 'Strict' %}selected{% endif %}>Strict</option>
+                </select>
+                <div class="hint">DuckDuckGo mode ignores this setting (library limitation).</div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div>
+                <label>Min width</label>
+                <input name="min_width" type="number" min="0" value="{{ min_width }}" />
+              </div>
+              <div>
+                <label>Min height</label>
+                <input name="min_height" type="number" min="0" value="{{ min_height }}" />
+              </div>
+            </div>
+
+            <div class="hint" style="margin-top: 12px;">
+              Mode: <b>Fill to target</b> is always enabled (it tries multiple query variations to reach your Limit).<br/>
+              Cache/resume is disabled by default to avoid stalling on repeated URLs.
+            </div>
+
+            <div class="actions">
+              <button id="startBtn" type="submit" {% if state.running %}disabled{% endif %}>
+                {% if state.running %}Running...{% else %}Start download{% endif %}
+              </button>
+              <button class="secondary" type="button" id="copyOutBtn">Copy output path</button>
+              <button class="secondary" type="button" id="stopBtn" {% if not state.running %}disabled{% endif %}>Stop</button>
+              <div class="hint" id="providerHint" style="margin:0;"></div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hd">
+          <div class="h">Status</div>
+          <div class="badge" id="statusBadge">Loading…</div>
+        </div>
+        <div class="bd">
+          <div style="margin-bottom: 10px;">
+            <div class="hint" style="margin: 0 0 6px 0;">Progress</div>
+            <div style="height: 10px; border-radius: 999px; border: 1px solid var(--border); background: rgba(0,0,0,0.18); overflow: hidden;">
+              <div id="pbar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #2a66ff, #55a3ff);"></div>
+            </div>
+            <div class="hint" id="ptext" style="margin-top: 6px;">—</div>
+          </div>
+
+          <div id="statusBox" class="status">Loading status…</div>
+
+          <div style="margin-top: 12px;">
+            <div class="hint" style="margin: 0 0 6px 0;">Why items were skipped/failed (breakdown)</div>
+            <div id="breakdown" class="status" style="max-height: 160px; overflow: auto;">—</div>
+          </div>
+
+          <div style="margin-top: 12px;">
+            <div class="hint" style="margin: 0 0 6px 0;">Recent errors (last 20)</div>
+            <div id="recentErrors" class="status" style="max-height: 160px; overflow: auto;">—</div>
+          </div>
+
+          <div style="margin-top: 12px;">
+            <div class="hint" style="margin: 0 0 6px 0;">Recent downloads</div>
+            <div id="recent" class="status" style="max-height: 220px; overflow: auto;">—</div>
+          </div>
+
+          <div class="footer">
+            Tip: If you don’t see images where you expect, check the <b>out_root</b> shown here.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  }
+
+  function renderState(st) {
+    const box = document.getElementById('statusBox');
+    const breakdown = document.getElementById('breakdown');
+    const recentErrors = document.getElementById('recentErrors');
+    const recent = document.getElementById('recent');
+    const pbar = document.getElementById('pbar');
+    const ptext = document.getElementById('ptext');
+    const queueBadge = document.getElementById('queueBadge');
+    const statusBadge = document.getElementById('statusBadge');
+    const runBadge = document.getElementById('runBadge');
+    const btn = document.getElementById('startBtn');
+
+    const prog = st.progress || { total: 0, done: 0, downloaded: 0, skipped: 0, failed: 0, reasons: {}, recent: [] };
+    const total = Number(prog.total || 0);
+    const done = Number(prog.done || 0);
+    const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    pbar.style.width = pct + '%';
+    const q = st.queue || {};
+    if (q.enabled) {
+      queueBadge.textContent = `Queue: ${q.completed}/${q.total} | Current: ${q.current || ''}`;
+    } else {
+      queueBadge.textContent = 'Server: 127.0.0.1:5000';
+    }
+
+    const vname = prog.variant ? String(prog.variant) : null;
+    const vinfo = (prog.variant_idx && prog.variants_total) ? ` | variation ${prog.variant_idx}/${prog.variants_total}` : '';
+    ptext.textContent = total > 0
+      ? `Done ${done}/${total} (${pct}%)  |  downloaded ${prog.downloaded}  skipped ${prog.skipped}  failed ${prog.failed}` + (vname ? (`\nCurrent: ${vname}` + vinfo) : '')
+      : '—';
+
+    const reasons = prog.reasons || {};
+    const entries = Object.entries(reasons).sort((a,b) => b[1]-a[1]);
+    const label = (k) => {
+      if (k === 'min_dim') return 'Too small (min width/height)';
+      if (k === 'dup_hash') return 'Duplicate image (same bytes)';
+      if (k === 'seen_url') return 'Seen URL';
+      if (k === 'type_filter') return 'Not a decodable photo (blocked page / HTML / corrupt)';
+      if (k === 'blocked_domain') return 'Blocked watermark/stock domain';
+      if (k === 'watermark_ocr') return 'Watermark detected (OCR keywords)';
+      if (k.startsWith('error:')) return 'Network/HTTP error';
+      if (k === 'error') return 'Network/HTTP error';
+      return k;
+    };
+    if (entries.length === 0) {
+      breakdown.textContent = '—';
+    } else {
+      breakdown.textContent = entries.map(([k,v]) => `${label(k)}: ${v}`).join('\n');
+    }
+
+    const re = Array.isArray(prog.recent_errors) ? prog.recent_errors : [];
+    if (re.length === 0) {
+      recentErrors.textContent = '—';
+    } else {
+      recentErrors.textContent = re.join('\n');
+    }
+
+    const rec = Array.isArray(prog.recent) ? prog.recent : [];
+    if (rec.length === 0) {
+      recent.textContent = '—';
+    } else {
+      recent.textContent = rec.map(r => `${String(r.file || '')}\n  ${String(r.url || '')}`).join('\n\n');
+    }
+
+    if (st.error) {
+      box.className = 'status error';
+      statusBadge.textContent = 'Error';
+      runBadge.textContent = 'Error';
+      box.textContent = 'Error: ' + st.error;
+    } else if (st.running) {
+      box.className = 'status';
+      statusBadge.textContent = 'Running';
+      runBadge.textContent = 'Running';
+      box.textContent = 'Download is running...\nThis panel updates automatically.';
+    } else if (st.last) {
+      const s = st.last.stats;
+      box.className = 'status ok';
+      statusBadge.textContent = 'Done';
+      runBadge.textContent = 'Idle';
+
+      const lines = [
+        'Last run',
+        '----------------------------------------',
+        `query:      ${st.last.query}`,
+        `provider:   ${st.last.provider}`,
+        `out_root:   ${st.last.out_root}`,
+        '',
+        'Summary',
+        '----------------------------------------',
+        `target:     ${s.target ?? ''}`,
+        `attempted:  ${s.attempted ?? ''}`,
+        `downloaded: ${s.downloaded ?? ''}`,
+        `skipped:    ${s.skipped ?? ''}`,
+        `failed:     ${s.failed ?? ''}`,
+        `variations: ${s.variations_used ?? ''}`
+      ];
+      box.textContent = lines.join('\n');
+    } else {
+      box.className = 'status';
+      statusBadge.textContent = 'Idle';
+      runBadge.textContent = 'Idle';
+      box.textContent = 'Idle.';
+    }
+
+    btn.disabled = !!st.running;
+    btn.textContent = st.running ? 'Running...' : 'Start download';
+    document.getElementById('stopBtn').disabled = !st.running;
+  }
+
+  async function refresh() {
+    const res = await fetch('/status');
+    const st = await res.json();
+    renderState(st);
+  }
+
+  function updateProviderHint() {
+    const p = document.getElementById('providerSel').value;
+    const hint = document.getElementById('providerHint');
+    if (p === 'bing') {
+      hint.textContent = 'Bing requires BING_API_KEY set in your environment.';
+    } else {
+      hint.textContent = 'DuckDuckGo mode: no API key required.';
+    }
+  }
+
+  document.getElementById('providerSel').addEventListener('change', updateProviderHint);
+  function updateQueuedCount() {
+    const ta = document.getElementById('queryList');
+    const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    document.getElementById('qlCount').textContent = `${lines.length} queued`;
+  }
+
+  document.getElementById('addQueryBtn').addEventListener('click', () => {
+    const qEl = document.querySelector('input[name="query"]');
+    const q = qEl.value.trim();
+    if (!q) return;
+    const ta = document.getElementById('queryList');
+    const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!lines.includes(q)) lines.push(q);
+    ta.value = lines.join('\n') + '\n';
+    qEl.value = '';
+    updateQueuedCount();
+  });
+
+  document.getElementById('clearQueryBtn').addEventListener('click', () => {
+    document.querySelector('input[name="query"]').value = '';
+  });
+
+  document.getElementById('queryList').addEventListener('input', updateQueuedCount);
+  document.getElementById('stopBtn').addEventListener('click', async () => {
+    try {
+      await fetch('/stop', { method: 'POST' });
+    } catch {}
+  });
+
+  document.getElementById('copyOutBtn').addEventListener('click', async () => {
+    const v = document.getElementById('outDir').value;
+    try {
+      await navigator.clipboard.writeText(v);
+      const btn = document.getElementById('copyOutBtn');
+      const old = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = old, 900);
+    } catch {
+      alert('Copy failed. You can manually copy the path from the field.');
+    }
+  });
+
+  updateProviderHint();
+  updateQueuedCount();
+  refresh();
+  setInterval(refresh, 1200);
+</script>
+</body>
+</html>

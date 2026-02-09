@@ -1,0 +1,203 @@
+# Default configuration for the downloader.
+# You can override any of these via CLI flags.
+
+provider: ddg
+
+# Default output root. You can change this, or pass --out each run.
+out_dir: "C:/laragon/www/ml_picture_downloader/images"
+
+# Block common stock/watermark sources (best-effort). Add/remove as needed.
+blocked_domains:
+  - shutterstock.com
+  - gettyimages.com
+  - istockphoto.com
+  - alamy.com
+  - dreamstime.com
+  - depositphotos.com
+  - 123rf.com
+  - vectorstock.com
+  - bigstockphoto.com
+  - pond5.com
+  - canstockphoto.com
+  - stock.adobe.com
+  - adobe.com
+  - toptropicals.com
+  - carnivero.com
+  - gilagarden.com
+  - pixers.com
+  - pixers.us
+  - pixers.uk
+  - pixers.pl
+
+  # Additional blocks (from observed sources/tags)
+  - vecteezy.com
+  - artlist.io
+  - fbcdn.net
+  - fbsbx.com
+  - ftcdn.net
+  - adobeccstatic.com
+  - behance.net
+  - picdn.net
+  - ytimg.com
+  - googleusercontent.com
+  - pinimg.com
+  - designbundles.net
+  - activewild.com
+
+  # Additional blocks (from sources.csv)
+  - freepik.com
+  - img.freepik.com
+  - slatic.net
+  - fbcd.co
+  - gettyimagesbank.com
+  - preview.gettyimagesbank.com
+  - fineartamerica.com
+  - images.fineartamerica.com
+  - carnivores.zone
+  - warrenphotographic.co.uk
+  - sucontent.com
+  - shopeeusercontent.com
+  - indoor-plant-care.com
+  - infradoxxs.com
+  - nplimages.infradoxxs.com
+  - bestcarnivorousplants.net
+  - botanical-online.com
+  - blogspot.com
+  - bp.blogspot.com
+  - naturephoto-cz.com
+  - gapphotos.com
+  - exotic-plants.de
+  - thenepenthesseedstore.com
+  - blickwinkel.de
+  - media-amazon.com
+  - amazon.com
+  - bugwoodcloud.org
+  - stockfreeimages.com
+  - superstock.com
+  - cdn.superstock.com
+  - wallpapersafari.com
+  - cdn.wallpapersafari.com
+  - etyiyenbitki.com
+  - wixmp.com
+  - images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com
+  - deviantart.com
+  - naturelib.net
+  - staticflickr.com
+  - flickr.com
+  - naturfoto-cz.de
+  - flytrapcare.com
+  - bonsaimary.com
+  - trexpets.com.br
+  - elfika.eu
+  - nova.co.at
+  - ausemade.com.au
+  - drosophyllum.com
+  - rosliny-owadozerne.pl
+  - servimg.com
+  - joachim-nerz.de
+  - aipcnet.it
+  - meisterdrucke.uk
+  - sciencephoto.com
+  - sciencephoto-library.com
+
+  # Additional blocks (new)
+  - cloudfront.net
+  - d2seqvvyy3b8p2.cloudfront.net
+  - garden.org
+  - images.saymedia-content.com
+  - meuverdejardim.com.br
+  - sciencenotes.org
+  - fierceflora.com
+  - gardenfoster.com
+  - carnivorousplantnursery.com
+  - i.redd.it
+  - wallpapers.com
+
+  # Additional blocks (new)
+  - meisterdrucke.ie
+  - uwgb.edu
+  - flora.dempstercountry.org
+  - aquaticplants.org
+  - c82.net
+  - flowgrow.de
+  - oregonflora.org
+  - i5.walmartimages.com
+  - wildwoodnature.net
+  - images-cdn.bridgemanimages.com
+  - doriscdn.ffessm.fr
+  - omnisterra.com
+  - fcbs.org
+  - cultivocarnivores.com
+  - honda-e.com
+  - i-flora.com
+  - academia-photos.com
+  - 0.academia-photos.com
+  - engdic.org
+  - forum.carnivoren.org
+  - hartmeyer.de
+  - imgv2-1-f.scribdassets.com
+  - scribdassets.com
+  - cdn.pdfdrive.to
+  - pdfdrive.to
+  - botany.org
+  - cpphotofinder.com
+  - images.fotop.net
+  - utricularia.de
+  - sitecarnivore.org
+  - monsteraholic.com
+  - down-my.img.susercontent.com
+  - img.susercontent.com
+  - shopeeusercontent.com
+  - alchetron.com
+  - static.wixstatic.com
+  - photobucket.com
+  - i722.photobucket.com
+
+# OCR-based watermark filtering (requires Tesseract installed + pytesseract)
+watermark_ocr_enabled: false
+watermark_keywords:
+  - shutterstock
+  - getty
+  - gettyimages
+  - istock
+  - alamy
+  - dreamstime
+  - depositphotos
+  - 123rf
+  - adobe stock
+  - preview
+  - watermark
+  - top tropicals
+  - carnivero
+  - gila garden
+  - pixers
+  - vecteezy
+  - artlist
+  - ftcdn
+  - ytimg
+  - fbcdn
+  - designbundles
+  - design bundles
+
+# Optional: set if tesseract.exe is not on PATH
+# tesseract_cmd: "C:/Program Files/Tesseract-OCR/tesseract.exe"
+
+# Default behavior
+limit: 250
+concurrency: 12
+timeout_sec: 25
+retries: 3
+sleep_between_requests_sec: 0.0
+
+# Filters
+image_type: jpg   # jpg | png | any
+min_width: 0
+min_height: 0
+
+# SafeSearch: Off | Moderate | Strict
+safesearch: Moderate
+
+# Bing settings
+bing:
+  endpoint: "https://api.bing.microsoft.com/v7.0/images/search"
+  market: "en-US"

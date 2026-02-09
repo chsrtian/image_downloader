@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Literal, Optional
+
+import yaml
+from pydantic import BaseModel, Field
+
+
+SafeSearch = Literal["Off", "Moderate", "Strict"]
+ImageType = Literal["jpg", "png", "any"]
+
+
+class BingConfig(BaseModel):
+    endpoint: str = "https://api.bing.microsoft.com/v7.0/images/search"
+    market: str = "en-US"
+
+
+class AppConfig(BaseModel):
+    provider: str = "ddg"
+    out_dir: str = str(Path.cwd() / "images")
+
+    # Domain blocklist to reduce watermarked/stock-preview images.
+    blocked_domains: list[str] = []
+
+    # OCR-based watermark filtering (requires Tesseract installed on Windows + pytesseract).
+    watermark_ocr_enabled: bool = False
+    watermark_keywords: list[str] = [
+        "shutterstock",
+        "getty",
+        "gettyimages",
+        "istock",
+        "alamy",
+        "dreamstime",
+        "depositphotos",
+        "123rf",
+        "adobe stock",
+        "stock",
+        "preview",
+        "watermark",
+    ]
+
+    # Optional: set if tesseract.exe is not on PATH.
+    # Example: C:/Program Files/Tesseract-OCR/tesseract.exe
+    tesseract_cmd: Optional[str] = None
+
+    limit: int = 250
+    concurrency: int = 12
+    timeout_sec: int = 25
+    retries: int = 3
+    sleep_between_requests_sec: float = 0.0
+
+    image_type: ImageType = "jpg"
+    min_width: int = 0
+    min_height: int = 0
+    safesearch: SafeSearch = "Moderate"
+
+    bing: BingConfig = Field(default_factory=BingConfig)
+
+
+def load_config(path: Path) -> AppConfig:
+    if not path.exists():
+        return AppConfig()
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return AppConfig.model_validate(data)
+
+
+_msys_drive_re = re.compile(r"^/([a-zA-Z])/(.*)")
+_win_drive_re = re.compile(r"^[a-zA-Z]:/")
+
+
+def _normalize_windows_path(p: str) -> str:
+    """Normalize common Git-Bash/MSYS paths to Windows paths.
+
+    - MSYS style: /c/laragon/www -> C:/laragon/www
+    - Windows style should remain Windows style: C:\laragon\www -> C:/laragon/www
+
+    Important: Do NOT treat paths like 'C:/...' as MSYS '/c/...'.
+    """
+    p = p.strip().replace("\\", "/")
+
+    # Already a Windows drive path (C:/something)
+    if _win_drive_re.match(p):
+        return p
+
+    # MSYS drive path (/c/something)
+    m = _msys_drive_re.match(p)
+    if m:
+        drive = m.group(1).upper()
+        rest = m.group(2)
+        return f"{drive}:/{rest}"
+
+    return p
+
+
+def resolve_out_dir(out_dir: Optional[str], cfg: AppConfig) -> Path:
+    raw = out_dir if out_dir else cfg.out_dir
+    raw = _normalize_windows_path(str(raw))
+    base = Path(raw)
+    return base.expanduser().resolve()

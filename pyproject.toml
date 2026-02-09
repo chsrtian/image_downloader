@@ -1,0 +1,8 @@
+[project]
+name = "ml-picture-downloader"
+version = "0.1.0"
+description = "Bulk image downloader for ML datasets using Bing Image Search API"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
