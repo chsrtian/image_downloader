@@ -57,6 +57,27 @@ class AppConfig(BaseModel):
     safesearch: SafeSearch = "Moderate"
 
     bing: BingConfig = Field(default_factory=BingConfig)
+    
+    # ──────────────────────────────────────────────────────────────
+    #  NEW: Deduplication + Quality Settings
+    # ──────────────────────────────────────────────────────────────
+    
+    # Perceptual hash threshold (3=strict, 5=balanced, 7=lenient)
+    hamming_threshold: int = 5
+    
+    # Blur detection settings
+    blur_detection_enabled: bool = False  # Set to True to enable
+    blur_threshold: float = 100.0  # 50=strict, 100=balanced, 200=lenient
+    
+    # Aspect ratio range (reject extreme panoramas/banners)
+    aspect_ratio_min: float = 0.5  # Reject if width/height < 0.5
+    aspect_ratio_max: float = 2.0  # Reject if width/height > 2.0
+    
+    # Guarantee exactly N unique images (over-provision candidates)
+    strict_unique_count: bool = True
+    
+    # Enable BK-tree for large datasets (>10K images)
+    enable_bktree: bool = False  # Auto-enabled if dataset exceeds threshold
 
 
 def load_config(path: Path) -> AppConfig:

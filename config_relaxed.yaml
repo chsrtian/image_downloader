@@ -1,0 +1,40 @@
+# Relaxed configuration for low-yield classes
+provider: ddg
+out_dir: "C:/laragon/www/ml_picture_downloader/dataset"
+
+# REDUCED blocklist (only major stock sites)
+blocked_domains:
+  - shutterstock.com
+  - gettyimages.com
+  - istockphoto.com
+  - alamy.com
+  - dreamstime.com
+  - depositphotos.com
+  - 123rf.com
+  - vectorstock.com
+  - bigstockphoto.com
+  - pond5.com
+
+watermark_ocr_enabled: false
+limit: 600
+concurrency: 6
+timeout_sec: 45
+retries: 3
+sleep_between_requests_sec: 1.0
+
+image_type: jpg
+min_width: 300  # Reduced from 400
+min_height: 300  # Reduced from 400
+safesearch: Moderate
+
+hamming_threshold: 7  # More lenient (was 5)
+strict_unique_count: true
+blur_detection_enabled: true
+blur_threshold: 75.0  # More lenient (was 100)
+aspect_ratio_min: 0.3  # More lenient (was 0.4)
+aspect_ratio_max: 3.0  # More lenient (was 2.5)
+enable_bktree: false
+
+bing:
+  endpoint: "https://api.bing.microsoft.com/v7.0/images/search"
+  market: "en-US"

@@ -1,13 +1,20 @@
-# Default configuration for the downloader.
-# You can override any of these via CLI flags.
+# ============================================================
+#  ML DATASET DOWNLOADER - OPTIMIZED CONFIGURATION
+# ============================================================
+# Optimized for downloading 300+ images per class with
+# 4-layer deduplication and quality validation.
 
-provider: ddg
+provider: ddg  # DuckDuckGo (no API key needed)
 
-# Default output root. You can change this, or pass --out each run.
-out_dir: "C:/laragon/www/ml_picture_downloader/images"
+# Output directory - ML dataset root
+out_dir: "C:/laragon/www/ml_picture_downloader/dataset"
 
-# Block common stock/watermark sources (best-effort). Add/remove as needed.
+# ============================================================
+#  DOMAIN BLOCKLIST (Watermarked/Stock Images)
+# ============================================================
+# Comprehensive list to filter out stock photo sites
 blocked_domains:
+  # Major stock photo sites
   - shutterstock.com
   - gettyimages.com
   - istockphoto.com
@@ -21,71 +28,97 @@ blocked_domains:
   - canstockphoto.com
   - stock.adobe.com
   - adobe.com
+  - adobeccstatic.com
+  - superstock.com
+  - cdn.superstock.com
+  
+  # Design and art platforms
+  - vecteezy.com
+  - artlist.io
+  - behance.net
+  - designbundles.net
+  - fineartamerica.com
+  - images.fineartamerica.com
+  - meisterdrucke.uk
+  - meisterdrucke.ie
+  - deviantart.com
+  - wixmp.com
+  - images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com
+  
+  # E-commerce and marketplace
+  - freepik.com
+  - img.freepik.com
+  - slatic.net
+  - shopeeusercontent.com
+  - down-my.img.susercontent.com
+  - img.susercontent.com
+  - i5.walmartimages.com
+  - media-amazon.com
+  - amazon.com
+  
+  # Social media CDNs (often low-quality thumbnails)
+  - fbcdn.net
+  - fbsbx.com
+  - fbcd.co
+  - ftcdn.net
+  - pinimg.com
+  - ytimg.com
+  - googleusercontent.com
+  - cloudfront.net
+  - d2seqvvyy3b8p2.cloudfront.net
+  
+  # Specialized plant/nursery sites (often watermarked)
   - toptropicals.com
   - carnivero.com
   - gilagarden.com
+  - carnivores.zone
+  - bestcarnivorousplants.net
+  - exotic-plants.de
+  - thenepenthesseedstore.com
+  - flytrapcare.com
+  - carnivorousplantnursery.com
+  - cultivocarnivores.com
+  - indoor-plant-care.com
+  
+  # Photo stock/library sites
+  - sciencephoto.com
+  - sciencephoto-library.com
+  - infradoxxs.com
+  - nplimages.infradoxxs.com
+  - naturephoto-cz.com
+  - naturfoto-cz.de
+  - gapphotos.com
+  - blickwinkel.de
+  - bugwoodcloud.org
+  - stockfreeimages.com
+  - naturelib.net
+  - wildwoodnature.net
+  - images-cdn.bridgemanimages.com
+  - cpphotofinder.com
+  
+  # Wallpaper and decoration sites
   - pixers.com
   - pixers.us
   - pixers.uk
   - pixers.pl
-
-  # Additional blocks (from observed sources/tags)
-  - vecteezy.com
-  - artlist.io
-  - fbcdn.net
-  - fbsbx.com
-  - ftcdn.net
-  - adobeccstatic.com
-  - behance.net
-  - picdn.net
-  - ytimg.com
-  - googleusercontent.com
-  - pinimg.com
-  - designbundles.net
-  - activewild.com
-
-  # Additional blocks (from sources.csv)
-  - freepik.com
-  - img.freepik.com
-  - slatic.net
-  - fbcd.co
-  - gettyimagesbank.com
-  - preview.gettyimagesbank.com
-  - fineartamerica.com
-  - images.fineartamerica.com
-  - carnivores.zone
-  - warrenphotographic.co.uk
-  - sucontent.com
-  - shopeeusercontent.com
-  - indoor-plant-care.com
-  - infradoxxs.com
-  - nplimages.infradoxxs.com
-  - bestcarnivorousplants.net
-  - botanical-online.com
-  - blogspot.com
-  - bp.blogspot.com
-  - naturephoto-cz.com
-  - gapphotos.com
-  - exotic-plants.de
-  - thenepenthesseedstore.com
-  - blickwinkel.de
-  - media-amazon.com
-  - amazon.com
-  - bugwoodcloud.org
-  - stockfreeimages.com
-  - superstock.com
-  - cdn.superstock.com
   - wallpapersafari.com
   - cdn.wallpapersafari.com
-  - etyiyenbitki.com
-  - wixmp.com
-  - images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com
-  - deviantart.com
-  - naturelib.net
+  - wallpapers.com
+  
+  # Blog and forum hosting (often low quality)
+  - blogspot.com
+  - bp.blogspot.com
   - staticflickr.com
   - flickr.com
-  - naturfoto-cz.de
-  - flytrapcare.com
+  - i.redd.it
+  - photobucket.com
+  - i722.photobucket.com
+  
+  # Specialty retailers and information sites
+  - warrenphotographic.co.uk
+  - sucontent.com
+  - botanical-online.com
+  - etyiyenbitki.com
   - bonsaimary.com
   - trexpets.com.br
   - elfika.eu
@@ -96,38 +129,23 @@ blocked_domains:
   - servimg.com
   - joachim-nerz.de
   - aipcnet.it
-  - meisterdrucke.uk
-  - sciencephoto.com
-  - sciencephoto-library.com
-
-  # Additional blocks (new)
-  - cloudfront.net
-  - d2seqvvyy3b8p2.cloudfront.net
   - garden.org
   - images.saymedia-content.com
   - meuverdejardim.com.br
   - sciencenotes.org
   - fierceflora.com
   - gardenfoster.com
-  - carnivorousplantnursery.com
-  - i.redd.it
-  - wallpapers.com
-
-  # Additional blocks (new)
-  - meisterdrucke.ie
+  
+  # Academic and educational (often copyrighted)
   - uwgb.edu
   - flora.dempstercountry.org
   - aquaticplants.org
   - c82.net
   - flowgrow.de
   - oregonflora.org
-  - i5.walmartimages.com
-  - wildwoodnature.net
-  - images-cdn.bridgemanimages.com
   - doriscdn.ffessm.fr
   - omnisterra.com
   - fcbs.org
-  - cultivocarnivores.com
   - honda-e.com
   - i-flora.com
   - academia-photos.com
@@ -135,26 +153,30 @@ blocked_domains:
   - engdic.org
   - forum.carnivoren.org
   - hartmeyer.de
+  - botany.org
+  - images.fotop.net
+  - utricularia.de
+  - sitecarnivore.org
+  
+  # Document sharing sites
   - imgv2-1-f.scribdassets.com
   - scribdassets.com
   - cdn.pdfdrive.to
   - pdfdrive.to
-  - botany.org
-  - cpphotofinder.com
-  - images.fotop.net
-  - utricularia.de
-  - sitecarnivore.org
+  
+  # Miscellaneous
   - monsteraholic.com
-  - down-my.img.susercontent.com
-  - img.susercontent.com
-  - shopeeusercontent.com
   - alchetron.com
   - static.wixstatic.com
-  - photobucket.com
-  - i722.photobucket.com
 
-# OCR-based watermark filtering (requires Tesseract installed + pytesseract)
+# ============================================================
+#  WATERMARK DETECTION (OCR-based)
+# ============================================================
+# Requires Tesseract OCR installed + pytesseract
+# Set to false initially (OCR is slow, ~500ms per image)
+# Enable only if domain blocking isn't sufficient
 watermark_ocr_enabled: false
+
 watermark_keywords:
   - shutterstock
   - getty
@@ -178,26 +200,68 @@ watermark_keywords:
   - fbcdn
   - designbundles
   - design bundles
+  - freepik
 
-# Optional: set if tesseract.exe is not on PATH
+# Optional: Tesseract executable path (if not in PATH)
+# Uncomment and set if tesseract.exe is not found automatically
 # tesseract_cmd: "C:/Program Files/Tesseract-OCR/tesseract.exe"
 
-# Default behavior
-limit: 250
-concurrency: 12
-timeout_sec: 25
-retries: 3
-sleep_between_requests_sec: 0.0
+# ============================================================
+#  DOWNLOAD SETTINGS
+# ============================================================
+# Optimized for dataset collection with rate limit protection
 
-# Filters
-image_type: jpg   # jpg | png | any
-min_width: 0
-min_height: 0
+limit: 400  # Request 400 to get 300+ after filtering (33% buffer)
+concurrency: 8  # Reduced to avoid rate limits (was 12)
+timeout_sec: 30  # Increased timeout for slow servers
+retries: 3  # Number of retries per failed download
+sleep_between_requests_sec: 0.5  # Polite delay (was 0.0)
+
+# ============================================================
+#  IMAGE QUALITY FILTERS
+# ============================================================
+# Enforce minimum quality standards for ML training
+
+image_type: jpg  # Standardize to JPEG (jpg | png | any)
+min_width: 400  # Minimum 400px width (was 0)
+min_height: 400  # Minimum 400px height (was 0)
 
 # SafeSearch: Off | Moderate | Strict
 safesearch: Moderate
 
-# Bing settings
+# ============================================================
+#  NEW: 4-LAYER DEDUPLICATION SYSTEM
+# ============================================================
+# Ensures unique images only (no URL/content/perceptual duplicates)
+
+# Perceptual hash threshold (Hamming distance for dHash)
+# 3 = strict (only very similar images)
+# 5 = balanced (recommended for ML datasets)
+# 7 = lenient (catches more variants)
+hamming_threshold: 5
+
+# Guarantee exactly N unique images (over-provision candidates)
+strict_unique_count: true
+
+# ============================================================
+#  NEW: QUALITY VALIDATION (Layer 4)
+# ============================================================
+# Reject low-quality images unsuitable for ML training
+
+# Blur detection (Laplacian variance)
+blur_detection_enabled: true
+blur_threshold: 100.0  # 50=strict, 100=balanced, 200=lenient
+
+# Aspect ratio validation (reject extreme panoramas/banners)
+aspect_ratio_min: 0.4  # Reject if width/height < 0.4 (tall banners)
+aspect_ratio_max: 2.5  # Reject if width/height > 2.5 (wide panoramas)
+
+# BK-tree optimization for large datasets (auto-enabled at >10K images)
+enable_bktree: false  # Set to true manually if you have >10,000 existing images
+
+# ============================================================
+#  BING API SETTINGS (if using Bing provider)
+# ============================================================
 bing:
   endpoint: "https://api.bing.microsoft.com/v7.0/images/search"
   market: "en-US"

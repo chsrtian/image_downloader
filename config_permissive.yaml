@@ -1,0 +1,32 @@
+# Maximum permissive configuration (last resort)
+provider: ddg
+out_dir: "C:/laragon/www/ml_picture_downloader/dataset"
+
+# Minimal blocklist
+blocked_domains:
+  - shutterstock.com
+  - gettyimages.com
+  - istockphoto.com
+
+watermark_ocr_enabled: false
+limit: 800
+concurrency: 4
+timeout_sec: 60
+retries: 3
+sleep_between_requests_sec: 1.5
+
+image_type: jpg
+min_width: 200  # Very lenient
+min_height: 200  # Very lenient
+safesearch: Moderate
+
+hamming_threshold: 9  # Very lenient
+strict_unique_count: true
+blur_detection_enabled: false  # DISABLED
+aspect_ratio_min: 0.0  # No restriction
+aspect_ratio_max: 999.0  # No restriction
+enable_bktree: false
+
+bing:
+  endpoint: "https://api.bing.microsoft.com/v7.0/images/search"
+  market: "en-US"

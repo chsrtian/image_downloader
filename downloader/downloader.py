@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -24,6 +25,11 @@ from downloader.config import AppConfig, ImageType, SafeSearch
 from downloader.providers.bing import BingImageSearchClient
 from downloader.providers.ddg import DuckDuckGoImageSearchClient
 from downloader.utils import ensure_dir, sha256_bytes, slugify
+
+# New imports for 4-layer deduplication
+from downloader.duplicate_registry import DuplicateRegistry
+from downloader.phash import compute_dhash
+from downloader.quality import is_blurry, detect_watermark_ocr, validate_dimensions
 
 
 @dataclass
@@ -86,6 +92,8 @@ def download_query(
     dataset_name: Optional[str] = None,
     cancel_cb=None,
 ) -> DownloadStats:
+    """Download images with 4-layer deduplication + quality validation."""
+    
     limit = int(limit if limit is not None else cfg.limit)
     safesearch = safesearch or cfg.safesearch
     image_type = image_type or cfg.image_type
@@ -106,26 +114,16 @@ def download_query(
 
     cache_dir = Path.cwd() / f".cache_{provider}" / query_slug
     ensure_dir(cache_dir)
-    seen_urls_path = cache_dir / "seen_urls.json"
-    seen_hashes_path = cache_dir / "seen_hashes.json"
 
-    # persistent cache (resume across runs)
-    cached_urls = set()
-    cached_hashes = set()
-    if use_cache and seen_urls_path.exists():
-        try:
-            cached_urls.update(json.loads(seen_urls_path.read_text(encoding="utf-8")) or [])
-        except Exception:
-            pass
-    if use_cache and seen_hashes_path.exists():
-        try:
-            cached_hashes.update(json.loads(seen_hashes_path.read_text(encoding="utf-8")) or [])
-        except Exception:
-            pass
-
-    # per-run sets (avoid duplicates within same run)
-    run_seen_urls = set()
-    run_seen_hashes = set()
+    # ═══════════════════════════════════════════════════════════════
+    #  LAYER 1-3: Initialize DuplicateRegistry (thread-safe)
+    # ═══════════════════════════════════════════════════════════════
+    enable_bktree = cfg.enable_bktree or len(list(query_dir.glob("*"))) > 10000
+    registry = DuplicateRegistry(
+        cache_dir=cache_dir,
+        hamming_threshold=cfg.hamming_threshold,
+        enable_bktree=enable_bktree
+    )
 
     def iter_results() -> Iterable[tuple[str, Optional[str], Optional[int], Optional[int]]]:
         if provider == "bing":
@@ -209,32 +207,6 @@ def download_query(
 
     watermark_keywords = [k.lower() for k in (cfg.watermark_keywords or []) if str(k).strip()]
 
-    def _watermark_hit(img_bytes: bytes) -> bool:
-        if not cfg.watermark_ocr_enabled:
-            return False
-        if pytesseract is None:
-            return False
-
-        try:
-            if cfg.tesseract_cmd:
-                pytesseract.pytesseract.tesseract_cmd = str(cfg.tesseract_cmd)
-
-            with Image.open(io.BytesIO(img_bytes)) as im:
-                # downscale for speed
-                im = im.convert("RGB")
-                max_side = 900
-                w, h = im.size
-                scale = min(1.0, max_side / float(max(w, h)))
-                if scale < 1.0:
-                    im = im.resize((int(w * scale), int(h * scale)))
-
-                text = pytesseract.image_to_string(im) or ""
-                t = text.lower()
-                return any(k in t for k in watermark_keywords)
-        except Exception:
-            # If OCR fails, don't block the image.
-            return False
-
     sources_csv = query_dir / "sources.csv"
 
     def _append_source_row(filename: str, url: str, domain_tag: str, sha: str) -> None:
@@ -248,13 +220,24 @@ def download_query(
         except Exception:
             pass
 
+    # ═══════════════════════════════════════════════════════════════
+    #  Modified fetch_one: Integrate all 4 layers
+    # ═══════════════════════════════════════════════════════════════
     def fetch_one(idx: int, url: str, fmt: Optional[str]) -> tuple[bool, str]:
-        # returns (success, reason)
+        """
+        Download and validate single image with 4-layer pipeline.
+        
+        Returns:
+            (success, reason) tuple
+        """
+        # Pre-check: blocked domain
         if _is_blocked(url):
-            run_seen_urls.add(url)
             return (False, "blocked_domain")
-
-        if url in cached_urls or url in run_seen_urls:
+        
+        # ─────────────────────────────────────────────────────────
+        #  LAYER 1: URL Deduplication (thread-safe)
+        # ─────────────────────────────────────────────────────────
+        if registry.is_url_seen(url):
             return (False, "seen_url")
 
         for attempt in range(cfg.retries + 1):
@@ -266,33 +249,58 @@ def download_query(
                 if not content:
                     return (False, "empty")
 
-                h = sha256_bytes(content)
-                if h in cached_hashes or h in run_seen_hashes:
-                    run_seen_urls.add(url)
-                    return (False, "dup_hash")
+                # ─────────────────────────────────────────────────────
+                #  LAYER 2 + 3: Content Hash Deduplication (thread-safe)
+                # ─────────────────────────────────────────────────────
+                sha = sha256_bytes(content)
+                dhash_val = compute_dhash(content)
+                
+                is_dup, dup_reason = registry.check_content(content, sha, dhash_val)
+                if is_dup:
+                    return (False, dup_reason)
 
-                detected_fmt = fmt
+                # Decode image (required for quality checks + format conversion)
                 decoded_image = None
-                if detected_fmt is None:
-                    try:
-                        with Image.open(io.BytesIO(content)) as im:
-                            decoded_image = im.copy()
-                            detected_fmt = (im.format or "").lower() or None
-                    except Exception:
-                        detected_fmt = None
-                        decoded_image = None
+                detected_fmt = fmt
+                try:
+                    with Image.open(io.BytesIO(content)) as im:
+                        decoded_image = im.copy()
+                        detected_fmt = (im.format or "").lower() or None
+                except Exception:
+                    return (False, "decode_error")
 
-                if not _validate_min_dimensions(content, min_width, min_height):
-                    run_seen_urls.add(url)
-                    return (False, "min_dim")
+                # ─────────────────────────────────────────────────────
+                #  LAYER 4: Quality Validation
+                # ─────────────────────────────────────────────────────
+                
+                # 4a. Dimension validation (with aspect ratio)
+                aspect_ratio_range = (cfg.aspect_ratio_min, cfg.aspect_ratio_max) if cfg.aspect_ratio_min > 0 else None
+                valid, reason = validate_dimensions(
+                    content, 
+                    min_width=min_width, 
+                    min_height=min_height,
+                    aspect_ratio_range=aspect_ratio_range
+                )
+                if not valid:
+                    return (False, reason)
+                
+                # 4b. Blur detection (if enabled)
+                if cfg.blur_detection_enabled:
+                    if is_blurry(content, threshold=cfg.blur_threshold):
+                        return (False, "blur_detected")
+                
+                # 4c. OCR watermark detection (if enabled - uses existing logic)
+                if cfg.watermark_ocr_enabled and watermark_keywords:
+                    if detect_watermark_ocr(
+                        content, 
+                        keywords=watermark_keywords,
+                        tesseract_cmd=cfg.tesseract_cmd
+                    ):
+                        return (False, "watermark_ocr")
 
-                # Treat "photo" as: anything Pillow can decode.
-                # If image_type is jpg, we always save as jpg (convert).
-                if image_type != "any" and decoded_image is None:
-                    # Not decodable as an image.
-                    run_seen_urls.add(url)
-                    return (False, "type_filter")
-
+                # ─────────────────────────────────────────────────────
+                #  Format Conversion (if needed)
+                # ─────────────────────────────────────────────────────
                 if image_type == "jpg":
                     try:
                         im = decoded_image
@@ -306,23 +314,17 @@ def download_query(
                         content = out_bytes_io.getvalue()
                         detected_fmt = "jpeg"
                     except Exception:
-                        run_seen_urls.add(url)
                         return (False, "type_filter")
                 elif image_type == "png":
-                    # Keep png only: must be a decodable image and format should be png.
                     if (detected_fmt or "").lower() != "png":
-                        run_seen_urls.add(url)
                         return (False, "type_filter")
 
-                # OCR watermark filter (after decoding + min_dim)
-                if _watermark_hit(content):
-                    run_seen_urls.add(url)
-                    return (False, "watermark_ocr")
-
+                # ─────────────────────────────────────────────────────
+                #  Save to Disk
+                # ─────────────────────────────────────────────────────
                 ext = _choose_ext(detected_fmt, fallback="jpg")
 
-                # Ensure filenames don't collide across variations/runs.
-                # Use a monotonically increasing counter per dataset folder.
+                # Monotonic counter for unique filenames
                 counter_path = query_dir / ".counter"
                 try:
                     n = int(counter_path.read_text(encoding="utf-8").strip())
@@ -332,14 +334,11 @@ def download_query(
                 counter_path.write_text(str(n), encoding="utf-8")
 
                 tag = _domain_tag(url)
-                filename = f"{n:05d}_{tag}_{h[:12]}.{ext}"
+                filename = f"{n:05d}_{tag}_{sha[:12]}.{ext}"
                 out_path = query_dir / filename
                 out_path.write_bytes(content)
 
-                _append_source_row(filename=filename, url=url, domain_tag=tag, sha=h)
-
-                run_seen_urls.add(url)
-                run_seen_hashes.add(h)
+                _append_source_row(filename=filename, url=url, domain_tag=tag, sha=sha)
 
                 if progress_cb is not None:
                     try:
@@ -353,6 +352,7 @@ def download_query(
                         pass
 
                 return (True, "ok")
+            
             except Exception as e:
                 if attempt >= cfg.retries:
                     msg = f"{type(e).__name__}: {e}".strip()
@@ -361,12 +361,24 @@ def download_query(
 
         return (False, "error")
 
-    # Collect candidate URLs.
-    # For providers like DDG, the first page of results may contain many URLs already in cache.
-    # So we try to gather up to `limit` *download-attemptable* URLs by skipping already-seen URLs here.
+    # ═══════════════════════════════════════════════════════════════
+    #  PHASE 1: Candidate Collection (over-provision 2-3x)
+    # ═══════════════════════════════════════════════════════════════
     candidates: list[tuple[int, str, Optional[str]]] = []
     idx = 0
-    max_scan = max(limit * 20, 1000)
+    
+    # Adaptive multiplier based on cache size
+    cache_stats = registry.get_stats()
+    if cfg.strict_unique_count:
+        if cache_stats["urls"] < 100:
+            multiplier = 3.0  # Cold start: more buffer needed
+        else:
+            multiplier = 2.0  # Warm cache: less buffer needed
+        desired_candidates = int(limit * multiplier)
+    else:
+        desired_candidates = limit
+    
+    max_scan = max(desired_candidates * 3, limit * 20, 1000)
 
     for (url, fmt, _w, _h) in iter_results():
         if cancel_cb is not None and cancel_cb():
@@ -376,12 +388,12 @@ def download_query(
                 except Exception:
                     pass
             break
+        
         if not url:
             continue
 
-        # Skip URLs already seen (cache/run) during candidate collection.
+        # Pre-filter blocked domains
         if _is_blocked(url):
-            run_seen_urls.add(url)
             if progress_cb is not None:
                 try:
                     progress_cb({"event": "item_done", "ok": False, "reason": "blocked_domain"})
@@ -392,7 +404,8 @@ def download_query(
                 break
             continue
 
-        if url in cached_urls or url in run_seen_urls:
+        # Pre-filter seen URLs (check cache, don't add yet)
+        if url in registry.url_cache:
             if progress_cb is not None:
                 try:
                     progress_cb({"event": "item_done", "ok": False, "reason": "seen_url"})
@@ -405,15 +418,36 @@ def download_query(
 
         idx += 1
         candidates.append((idx, url, fmt))
-        if len(candidates) >= limit:
+        
+        if len(candidates) >= desired_candidates:
             break
         if idx >= max_scan:
             break
 
-    stats.requested = len(candidates)
+    stats.requested = limit  # User's requested count
+
+    # ═══════════════════════════════════════════════════════════════
+    #  PHASE 2: Concurrent Download with Early Exit
+    # ═══════════════════════════════════════════════════════════════
+    downloaded_count = 0
+    download_lock = threading.Lock()
+    
+    def should_continue() -> bool:
+        """Check if we need more downloads."""
+        if not cfg.strict_unique_count:
+            return True
+        with download_lock:
+            return downloaded_count < limit
 
     with ThreadPoolExecutor(max_workers=cfg.concurrency) as ex:
-        futures = [ex.submit(fetch_one, i, u, f) for (i, u, f) in candidates]
+        futures = {}
+        
+        # Submit all candidates
+        for (i, u, f) in candidates:
+            if not should_continue():
+                break
+            futures[ex.submit(fetch_one, i, u, f)] = (i, u)
+        
         for fut in tqdm(as_completed(futures), total=len(futures), desc=f"Downloading ({query})"):
             if cancel_cb is not None and cancel_cb():
                 if progress_cb is not None:
@@ -421,25 +455,44 @@ def download_query(
                         progress_cb({"event": "cancelled"})
                     except Exception:
                         pass
+                # Cancel remaining futures
+                for f in futures:
+                    f.cancel()
                 break
+            
             ok, reason = fut.result()
+            
             if progress_cb is not None:
                 try:
                     progress_cb({"event": "item_done", "ok": ok, "reason": reason})
                 except Exception:
                     pass
+            
             if ok:
-                stats.downloaded += 1
+                with download_lock:
+                    downloaded_count += 1
+                    stats.downloaded += 1
+                
+                # Early exit when target reached
+                if cfg.strict_unique_count and downloaded_count >= limit:
+                    # Cancel remaining futures
+                    for f in futures:
+                        f.cancel()
+                    break
             else:
-                if reason in {"seen_url", "dup_hash", "type_filter", "min_dim", "blocked_domain", "watermark_ocr"}:
+                if reason in {
+                    "seen_url", "sha256_dup", "perceptual_dup", "dup_hash",
+                    "type_filter", "min_width", "min_height", "aspect_ratio", "min_dim",
+                    "blocked_domain", "watermark_ocr", "blur_detected", "decode_error"
+                }:
                     stats.skipped += 1
                 else:
                     stats.failed += 1
 
+    # ═══════════════════════════════════════════════════════════════
+    #  Persist Registry (atomic save)
+    # ═══════════════════════════════════════════════════════════════
     if use_cache:
-        all_urls = sorted(cached_urls.union(run_seen_urls))
-        all_hashes = sorted(cached_hashes.union(run_seen_hashes))
-        seen_urls_path.write_text(json.dumps(all_urls), encoding="utf-8")
-        seen_hashes_path.write_text(json.dumps(all_hashes), encoding="utf-8")
+        registry.persist()
 
     return stats

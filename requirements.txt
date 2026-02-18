@@ -1,3 +1,4 @@
+# Core dependencies
 requests>=2.31.0
 pydantic>=2.6.0
 pyyaml>=6.0.1
@@ -5,4 +6,14 @@ tqdm>=4.66.0
 Pillow>=10.0.0
 ddgs>=6.3.0
 Flask>=3.0.0
+
+# OCR watermark detection (optional but recommended)
 pytesseract>=0.3.10
+
+# NEW: Quality validation - blur detection
+opencv-python-headless>=4.8.0
+# Note: Use opencv-python instead if you need GUI features
+# opencv-python>=4.8.0
+
+# NEW: For perceptual hashing (included in standard library via PIL)
+# No additional dependencies needed for dHash
