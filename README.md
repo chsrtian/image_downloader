@@ -1,3 +1,8 @@
+## Acknowledgment
+
+This project is a modified version of the original image downloader script created by Kriscyrus Alpuerto one of my (BIGATING CLASSMATE). Modifications were made to adapt the functionality for this specific project.
+
+
 # ML Picture Downloader (Bulk)
 
 Windows-friendly bulk image downloader for ML datasets.
