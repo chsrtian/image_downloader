@@ -66,6 +66,11 @@ This will create:
 
 Follow the steps below to set up and run this project on your local machine.
 
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/chsrtian/ml_picture_downloader.git
+```
 
 This downloads a copy of the project files from GitHub to your computer.
 
